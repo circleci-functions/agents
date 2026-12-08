@@ -21,6 +21,11 @@ tasks:
     cmds:
       - go tool gotestsum --junitfile test-results/unit.xml -- ./...
 
+  acceptance:
+    desc: Install the real agents and run them (network required; no API key needed)
+    cmds:
+      - go tool gotestsum --junitfile test-results/acceptance.xml --format standard-verbose -- -tags acceptance -run Acceptance -timeout 20m .
+
   lint-tasks:
     desc: Check every task the CI config invokes exists
     cmds:
