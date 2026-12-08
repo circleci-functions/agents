@@ -1,21 +1,46 @@
 version: 2.1
 
+executors:
+  go:
+    docker:
+      - image: cimg/go:1.27
+
 jobs:
-  build:
-    docker:
-      - image: cimg/go:1.26
-    steps:
-      - checkout
-      - run: go version
   test:
-    docker:
-      - image: cimg/go:1.26
+    executor: go
     steps:
       - checkout
-      - run: go version
+      - restore_cache:
+          keys:
+            - agents-go-{{ checksum "go.sum" }}-
+            - agents-go-
+      - run: task lint
+      # A release is the only thing that runs `task publish`, so a missing task
+      # would otherwise surface at release time.
+      - run: task lint-tasks
+      - run: task lint-mod
+      - run: task test
+      - store_test_results:
+          path: test-results
+      - save_cache:
+          key: agents-go-{{ checksum "go.sum" }}-{{ epoch }}
+          paths:
+            - ~/.cache/go-build
+            - ~/go/pkg/mod
+
+  # Cross-compiles every platform the release ships, without uploading.
+  build:
+    executor: go
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - agents-go-{{ checksum "go.sum" }}-
+            - agents-go-
+      - run: task dry-run
 
 workflows:
   main:
     jobs:
-      - build
       - test
+      - build
