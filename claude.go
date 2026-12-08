@@ -34,7 +34,7 @@ func (claude) checkEnv(getenv func(string) string) error {
 	return errors.New("agents: Claude Code has no credentials; set ANTHROPIC_API_KEY in a context, or another variable Claude Code reads")
 }
 
-func (claude) install(ctx context.Context, c *runCmd, dir string) (string, string, error) {
+func (claude) install(ctx context.Context, c *promptCmd, dir string) (string, string, error) {
 	base := claudeURL
 	if c.DownloadURL != "" {
 		base = c.DownloadURL
@@ -79,7 +79,7 @@ func (claude) install(ctx context.Context, c *runCmd, dir string) (string, strin
 	return bin, version, nil
 }
 
-func (claude) args(c *runCmd) []string {
+func (claude) args(c *promptCmd) []string {
 	args := []string{"--print", "--output-format", "text", "--permission-mode", "dontAsk"}
 	if c.Access == "edit" {
 		args[4] = "acceptEdits"

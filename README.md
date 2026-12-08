@@ -17,7 +17,7 @@ jobs:
       - image: cimg/base:current
     steps:
       - checkout
-      - agents/run:
+      - agents/prompt:
           with:
             prompt: Summarise what changed in the last 10 commits and flag anything risky.
             output-file: summary.md
@@ -59,7 +59,7 @@ jobs:
     steps:
       - checkout
       - setup-github-cli
-      - agents/run:
+      - agents/prompt:
           with:
             prompt-file: .circleci/prompts/update-dependencies.md
             access: edit
