@@ -1,0 +1,21 @@
+version: 2.1
+
+jobs:
+  build:
+    docker:
+      - image: cimg/go:1.26
+    steps:
+      - checkout
+      - run: go version
+  test:
+    docker:
+      - image: cimg/go:1.26
+    steps:
+      - checkout
+      - run: go version
+
+workflows:
+  main:
+    jobs:
+      - build
+      - test
