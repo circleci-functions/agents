@@ -14,12 +14,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"gotest.tools/v3/assert"
 	"gotest.tools/v3/skip"
 
 	"github.com/circleci-functions/toolkit/sdk"
+	"github.com/circleci-functions/toolkit/sdk/sdktest"
 )
 
 // fakeAgent is a stand-in binary that prints its arguments and echoes the
@@ -73,6 +75,21 @@ func TestRunClaude(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, string(answer), "args: --print --output-format text --permission-mode acceptEdits --model opus"+
 		" --allowedTools Read Bash(go test:*) --max-turns 5 --append-system-prompt be brief\nprompt: fix it\n")
+}
+
+func TestRunHidesGitHubToken(t *testing.T) {
+	skip.If(t, runtime.GOOS == "windows", "the fake agent is a shell script")
+	t.Setenv("ANTHROPIC_API_KEY", "test")
+	t.Setenv("GITHUB_TOKEN", "secret")
+	t.Setenv("GH_TOKEN", "secret")
+	script := "#!/bin/sh\necho \"github: ${GITHUB_TOKEN:-none} ${GH_TOKEN:-none} anthropic: $ANTHROPIC_API_KEY\"\n"
+	srv := claudeServer(t, []byte(script), sha([]byte(script)))
+	c := newRun(t, srv)
+	c.OutputFile = filepath.Join(t.TempDir(), "answer.md")
+	assert.NilError(t, c.Run(context.Background(), sdk.NewWithBaseURL("http://127.0.0.1:1")))
+	answer, err := os.ReadFile(c.OutputFile)
+	assert.NilError(t, err)
+	assert.Equal(t, string(answer), "github: none none anthropic: test\n")
 }
 
 func TestRunClaudeChecksumMismatch(t *testing.T) {
@@ -179,4 +196,31 @@ func TestPlatforms(t *testing.T) {
 	assert.Equal(t, tr, "aarch64-apple-darwin")
 	_, err = codexTarget("linux", "arm")
 	assert.ErrorContains(t, err, "no build")
+}
+
+// A second install, with the agent gone from disk, restores the agent from the
+// cache instead of downloading it again.
+func TestInstallCached(t *testing.T) {
+	skip.If(t, runtime.GOOS == "windows", "the fake agent is a shell script")
+	srv := claudeServer(t, []byte(fakeAgent), sha([]byte(fakeAgent)))
+	var downloads atomic.Int32
+	inner := srv.Config.Handler
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/claude") {
+			downloads.Add(1)
+		}
+		inner.ServeHTTP(w, r)
+	})
+	sb := sdktest.NewSandbox(t)
+
+	dir := t.TempDir()
+	for i, want := range []int32{1, 1} {
+		assert.NilError(t, os.RemoveAll(filepath.Join(dir, "claude-code"))) // a new job starts without it
+		bin, version, err := installCached(context.Background(), sb.Client, "claude-code", claude{}, "stable", srv.URL, dir, true)
+		assert.NilError(t, err)
+		assert.Equal(t, version, "1.2.3")
+		_, err = os.Stat(bin)
+		assert.NilError(t, err, "run %d", i)
+		assert.Equal(t, downloads.Load(), want, "run %d", i)
+	}
 }

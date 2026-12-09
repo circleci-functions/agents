@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/circleci-functions/toolkit/sdk"
@@ -47,7 +48,7 @@ func (c *openPRCmd) Run(ctx context.Context, _ *sdk.Client) error {
 		fmt.Fprintln(os.Stderr, "agents: no changes, so no pull request")
 		return nil
 	}
-	origin, err := g.run(ctx, nil, "remote", "get-url", "origin")
+	origin, err := g.run(ctx, nil, "config", "--get", "remote.origin.url")
 	if err != nil {
 		return err
 	}
@@ -86,11 +87,16 @@ func (g gitRepo) commitAndPush(ctx context.Context, title, body, branch, origin 
 	if body != "" {
 		msg += "\n\n" + body
 	}
+	target := pushURL(origin)
+	// CircleCI's git config rewrites https URLs to ssh, where the token does
+	// nothing. A rewrite of this exact URL to itself is longer than that one,
+	// so it wins.
+	g.rewrites = []string{"url." + target + ".insteadOf=" + target}
 	for _, args := range [][]string{
 		{"checkout", "-q", "-B", branch},
 		{"add", "-A"},
 		{"commit", "-q", "-F", "-"},
-		{"push", "-q", "--force", pushURL(origin), "HEAD:refs/heads/" + branch},
+		{"push", "-q", "--force", target, "HEAD:refs/heads/" + branch},
 	} {
 		if _, err := g.run(ctx, strings.NewReader(msg), args...); err != nil {
 			return err
@@ -236,6 +242,7 @@ func pushURL(origin string) string {
 type gitRepo struct {
 	dir, token string
 	env        []string
+	rewrites   []string // git config key=value pairs to set for every command
 }
 
 func (g gitRepo) run(ctx context.Context, stdin *strings.Reader, args ...string) (string, error) {
@@ -244,12 +251,13 @@ func (g gitRepo) run(ctx context.Context, stdin *strings.Reader, args ...string)
 		cmd.Stdin = stdin
 	}
 	basic := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + g.token))
-	cmd.Env = append(append(os.Environ(), g.env...),
-		"GIT_TERMINAL_PROMPT=0",
-		"GIT_CONFIG_COUNT=1",
-		"GIT_CONFIG_KEY_0=http.extraHeader",
-		"GIT_CONFIG_VALUE_0=Authorization: Basic "+basic,
-	)
+	cmd.Env = append(append(os.Environ(), g.env...), "GIT_TERMINAL_PROMPT=0")
+	cfg := append([]string{"http.extraHeader=Authorization: Basic " + basic}, g.rewrites...)
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT="+strconv.Itoa(len(cfg)))
+	for i, kv := range cfg {
+		k, v, _ := strings.Cut(kv, "=")
+		cmd.Env = append(cmd.Env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, k), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, v))
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
