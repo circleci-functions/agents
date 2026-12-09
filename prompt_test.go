@@ -47,9 +47,9 @@ func claudeServer(t *testing.T, binary []byte, checksum string) *httptest.Server
 	return srv
 }
 
-func newRun(t *testing.T, srv *httptest.Server) *runCmd {
+func newRun(t *testing.T, srv *httptest.Server) *promptCmd {
 	t.Helper()
-	return &runCmd{
+	return &promptCmd{
 		Agent: "claude-code", Version: "stable", Access: "read-only", Prompt: "fix it",
 		DownloadURL: srv.URL, InstallDir: t.TempDir(),
 	}
@@ -89,7 +89,7 @@ func TestRunNeedsCredentials(t *testing.T) {
 	for _, v := range append(claudeAuthVars, "CODEX_API_KEY", "OPENAI_API_KEY") {
 		t.Setenv(v, "")
 	}
-	c := &runCmd{Agent: "claude-code", Version: "stable", Prompt: "x"}
+	c := &promptCmd{Agent: "claude-code", Version: "stable", Prompt: "x"}
 	assert.ErrorContains(t, c.Run(context.Background(), nil), "ANTHROPIC_API_KEY")
 	c.Agent = "codex"
 	assert.ErrorContains(t, c.Run(context.Background(), nil), "CODEX_API_KEY")
@@ -138,17 +138,17 @@ func tarGz(t *testing.T, name, content string) []byte {
 func TestValidate(t *testing.T) {
 	tests := []struct {
 		name string
-		c    runCmd
+		c    promptCmd
 		want string
 	}{
-		{name: "no prompt", c: runCmd{Agent: "claude-code", Version: "stable"}, want: "exactly one of --prompt"},
-		{name: "both prompts", c: runCmd{Agent: "claude-code", Version: "stable", Prompt: "a", PromptFile: "b"}, want: "exactly one of --prompt"},
-		{name: "codex with claude flag", c: runCmd{Agent: "codex", Version: "stable", Prompt: "a", MaxTurns: 3}, want: "--max-turns works only with --agent claude-code"},
-		{name: "bad version", c: runCmd{Agent: "claude-code", Version: "../x", Prompt: "a"}, want: "--version must be"},
-		{name: "partial version", c: runCmd{Agent: "claude-code", Version: "2.1", Prompt: "a"}, want: "--version must be"},
-		{name: "bypass in args", c: runCmd{Agent: "claude-code", Version: "stable", Prompt: "a", Args: "--dangerously-skip-permissions"}, want: "can't set"},
-		{name: "sandbox in args", c: runCmd{Agent: "codex", Version: "stable", Prompt: "a", Args: "--sandbox=danger-full-access"}, want: "can't set --sandbox"},
-		{name: "unclosed quote", c: runCmd{Agent: "claude-code", Version: "stable", Prompt: "a", Args: `--x "a`}, want: "unclosed quote"},
+		{name: "no prompt", c: promptCmd{Agent: "claude-code", Version: "stable"}, want: "exactly one of --prompt"},
+		{name: "both prompts", c: promptCmd{Agent: "claude-code", Version: "stable", Prompt: "a", PromptFile: "b"}, want: "exactly one of --prompt"},
+		{name: "codex with claude flag", c: promptCmd{Agent: "codex", Version: "stable", Prompt: "a", MaxTurns: 3}, want: "--max-turns works only with --agent claude-code"},
+		{name: "bad version", c: promptCmd{Agent: "claude-code", Version: "../x", Prompt: "a"}, want: "--version must be"},
+		{name: "partial version", c: promptCmd{Agent: "claude-code", Version: "2.1", Prompt: "a"}, want: "--version must be"},
+		{name: "bypass in args", c: promptCmd{Agent: "claude-code", Version: "stable", Prompt: "a", Args: "--dangerously-skip-permissions"}, want: "can't set"},
+		{name: "sandbox in args", c: promptCmd{Agent: "codex", Version: "stable", Prompt: "a", Args: "--sandbox=danger-full-access"}, want: "can't set --sandbox"},
+		{name: "unclosed quote", c: promptCmd{Agent: "claude-code", Version: "stable", Prompt: "a", Args: `--x "a`}, want: "unclosed quote"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

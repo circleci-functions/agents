@@ -14,7 +14,9 @@ import (
 )
 
 type cli struct {
-	Run runCmd `cmd:"" default:"withargs" help:"Install an AI coding agent and run it on one prompt. Runs when no command is given."`
+	// Not "run": the config schema reads the part of a step key after the "/" as
+	// the step name, so agents/run would be checked as the built-in run step.
+	Prompt promptCmd `cmd:"" default:"withargs" help:"Install an AI coding agent and run it on one prompt. Runs when no command is given."`
 }
 
 func main() {

@@ -14,7 +14,7 @@ import (
 	"github.com/circleci-functions/toolkit/sdk"
 )
 
-type runCmd struct {
+type promptCmd struct {
 	Agent        string `help:"The agent to run: claude-code or codex." default:"claude-code" enum:"claude-code,codex" example:"codex"`
 	Version      string `help:"The agent's version: stable, latest, or an exact version such as \"2.1.332\". Codex has no stable channel, so stable means latest." default:"stable" example:"2.1.332"`
 	Prompt       string `help:"The task for the agent. Use a YAML block (|) for several lines. Set this or --prompt-file." example:"Summarise what changed in the last 10 commits and flag anything risky."`
@@ -31,17 +31,17 @@ type runCmd struct {
 	InstallDir  string `name:"install-dir" hidden:"" help:"Install the agent under this directory."`
 }
 
-// agent is one CLI the run command can drive.
+// agent is one CLI the prompt command can drive.
 type agent interface {
 	// install downloads and verifies the binary, and returns its path and version.
-	install(ctx context.Context, c *runCmd, dir string) (bin, version string, err error)
+	install(ctx context.Context, c *promptCmd, dir string) (bin, version string, err error)
 	// args builds the command line for a run whose prompt arrives on stdin.
-	args(c *runCmd) []string
+	args(c *promptCmd) []string
 	// checkEnv fails when the job gives the agent no credentials.
 	checkEnv(getenv func(string) string) error
 }
 
-func (c *runCmd) Run(ctx context.Context, client *sdk.Client) error {
+func (c *promptCmd) Run(ctx context.Context, client *sdk.Client) error {
 	a, err := c.validate()
 	if err != nil {
 		return err
@@ -90,7 +90,7 @@ func (c *runCmd) Run(ctx context.Context, client *sdk.Client) error {
 }
 
 // validate checks the flags without touching the network, and picks the agent.
-func (c *runCmd) validate() (agent, error) {
+func (c *promptCmd) validate() (agent, error) {
 	if (c.Prompt == "") == (c.PromptFile == "") {
 		return nil, errors.New("agents: set exactly one of --prompt and --prompt-file")
 	}
@@ -117,7 +117,7 @@ func (c *runCmd) validate() (agent, error) {
 	return claude{}, nil
 }
 
-func (c *runCmd) prompt() (string, error) {
+func (c *promptCmd) prompt() (string, error) {
 	if c.PromptFile == "" {
 		return c.Prompt, nil
 	}
@@ -131,7 +131,7 @@ func (c *runCmd) prompt() (string, error) {
 	return string(data), nil
 }
 
-func (c *runCmd) writeAnswer(ctx context.Context, client *sdk.Client, answer string) error {
+func (c *promptCmd) writeAnswer(ctx context.Context, client *sdk.Client, answer string) error {
 	if err := os.WriteFile(c.OutputFile, []byte(answer), 0o600); err != nil {
 		return fmt.Errorf("agents: write output file: %w", err)
 	}
@@ -142,7 +142,7 @@ func (c *runCmd) writeAnswer(ctx context.Context, client *sdk.Client, answer str
 	return nil
 }
 
-func (c *runCmd) installDir() string {
+func (c *promptCmd) installDir() string {
 	if c.InstallDir != "" {
 		return c.InstallDir
 	}

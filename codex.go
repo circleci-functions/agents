@@ -32,7 +32,7 @@ type codexRelease struct {
 	} `json:"assets"`
 }
 
-func (codex) install(ctx context.Context, c *runCmd, dir string) (string, string, error) {
+func (codex) install(ctx context.Context, c *promptCmd, dir string) (string, string, error) {
 	base := codexURL
 	if c.DownloadURL != "" {
 		base = c.DownloadURL
@@ -105,7 +105,7 @@ func (r *codexRelease) find(name string) (string, string) {
 	return "", ""
 }
 
-func (codex) args(c *runCmd) []string {
+func (codex) args(c *promptCmd) []string {
 	sandbox := "read-only"
 	if c.Access == "edit" {
 		sandbox = "workspace-write"
