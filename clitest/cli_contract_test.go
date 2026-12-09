@@ -20,7 +20,9 @@ func run(t *testing.T, args ...string) (int, string) {
 func TestHelp(t *testing.T) {
 	code, out := run(t, "--help")
 	assert.Equal(t, code, 0, out)
-	assert.Assert(t, strings.Contains(out, "prompt"), out)
+	for _, cmd := range []string{"prompt", "install", "open-pr", "pr-comment"} {
+		assert.Assert(t, strings.Contains(out, cmd), "help missing %q:\n%s", cmd, out)
+	}
 
 	code, out = run(t, "prompt", "--help")
 	assert.Equal(t, code, 0, out)
@@ -42,6 +44,8 @@ func TestFlagErrors(t *testing.T) {
 		{name: "unknown agent", args: []string{"--agent", "gemini", "--prompt", "x"}, want: "--agent"},
 		{name: "bad access", args: []string{"--access", "all", "--prompt", "x"}, want: "--access"},
 		{name: "no prompt", args: []string{"prompt"}, want: "exactly one of --prompt"},
+		{name: "open-pr needs a title", args: []string{"open-pr"}, want: "exactly one of --title"},
+		{name: "pr-comment needs a body", args: []string{"pr-comment"}, want: "exactly one of --body"},
 		{name: "bad version", args: []string{"--version", "2.1", "--prompt", "x"}, want: "--version must be"},
 	}
 	for _, tc := range tests {

@@ -34,23 +34,23 @@ func (claude) checkEnv(getenv func(string) string) error {
 	return errors.New("agents: Claude Code has no credentials; set ANTHROPIC_API_KEY in a context, or another variable Claude Code reads")
 }
 
-func (claude) install(ctx context.Context, c *promptCmd, dir string) (string, string, error) {
+func (claude) install(ctx context.Context, version, downloadURL, dir string) (string, string, error) {
 	base := claudeURL
-	if c.DownloadURL != "" {
-		base = c.DownloadURL
+	if downloadURL != "" {
+		base = downloadURL
 	}
 	platform, err := claudePlatform(runtime.GOOS, runtime.GOARCH, isMusl())
 	if err != nil {
 		return "", "", err
 	}
 
-	version := c.Version
-	if version == "stable" || version == "latest" {
-		if version, err = getText(ctx, base+"/"+version); err != nil {
+	channel := version
+	if channel == "stable" || channel == "latest" {
+		if version, err = getText(ctx, base+"/"+channel); err != nil {
 			return "", "", err
 		}
 		if checkVersion(version) != nil {
-			return "", "", fmt.Errorf("agents: %s/%s returned %q, not a version", base, c.Version, version)
+			return "", "", fmt.Errorf("agents: %s/%s returned %q, not a version", base, channel, version)
 		}
 	}
 
