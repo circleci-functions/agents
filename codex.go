@@ -32,21 +32,21 @@ type codexRelease struct {
 	} `json:"assets"`
 }
 
-func (codex) install(ctx context.Context, c *promptCmd, dir string) (string, string, error) {
+func (codex) install(ctx context.Context, version, downloadURL, dir string) (string, string, error) {
 	base := codexURL
-	if c.DownloadURL != "" {
-		base = c.DownloadURL
+	if downloadURL != "" {
+		base = downloadURL
 	}
 	target, err := codexTarget(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return "", "", err
 	}
 
-	rel, err := codexFetchRelease(ctx, base, c.Version)
+	rel, err := codexFetchRelease(ctx, base, version)
 	if err != nil {
 		return "", "", err
 	}
-	version := strings.TrimPrefix(rel.TagName, "rust-v")
+	version = strings.TrimPrefix(rel.TagName, "rust-v")
 
 	// Windows gets the bare .exe; the others a tarball holding codex-<target>.
 	name := "codex-" + target + ".tar.gz"

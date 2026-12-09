@@ -23,8 +23,7 @@ func TestAcceptance_Install(t *testing.T) {
 		{"codex", codex{}},
 	} {
 		t.Run(tc.agent, func(t *testing.T) {
-			c := &promptCmd{Agent: tc.agent, Version: "stable"}
-			bin, version, err := tc.a.install(context.Background(), c, t.TempDir())
+			bin, version, err := tc.a.install(context.Background(), "stable", "", t.TempDir())
 			assert.NilError(t, err)
 			out, err := exec.Command(bin, "--version").CombinedOutput()
 			assert.NilError(t, err, string(out))

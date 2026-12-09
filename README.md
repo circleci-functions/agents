@@ -29,6 +29,49 @@ workflows:
           context: [ai-agents] # holds ANTHROPIC_API_KEY
 ```
 
+## Other commands
+
+Run an agent, then publish what it did. `GITHUB_TOKEN` (or `GH_TOKEN`) must be set to a token
+that can write to the repository; the commands read it from the environment and never take it
+as a flag.
+
+```yaml
+steps:
+  - checkout
+  - agents/prompt:
+      with:
+        access: edit
+        prompt: Bump the Go version in CI to 1.27, then write a pull request title and description to pr-message.md.
+  - agents/open-pr:
+      with:
+        message-file: pr-message.md # first line is the title, the rest the description
+```
+
+`agents/open-pr` commits everything in the checkout, force-pushes the branch, and opens a draft
+pull request, or updates the one a rerun already opened. It does nothing when nothing changed.
+It commits as the token's user; for a GitHub App token, which has none, set `author`. Other
+flags: `path`, `branch` (default `agents/<build number>`), `base`, `title`, `body`, `draft`,
+`api-url`.
+
+```yaml
+steps:
+  - agents/prompt:
+      with:
+        prompt: Review this pull request's diff and list any risks.
+        output-file: review.md
+  - agents/pr-comment:
+      with:
+        body-file: review.md
+```
+
+`agents/pr-comment` comments on the pull request that started the build, or the open one for
+the branch, and does nothing when there is none. By default it edits this job's earlier
+comment instead of adding another (`sticky: false` turns that off). Other flags: `body`, `pr`,
+`api-url`.
+
+`agents/install` installs the agent and puts it on `PATH`, to call from your own `run` steps.
+It takes `agent` and `version`.
+
 ## Credentials
 
 The function takes no key as a flag. Put the agent's credentials in a context:

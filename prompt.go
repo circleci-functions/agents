@@ -34,7 +34,7 @@ type promptCmd struct {
 // agent is one CLI the prompt command can drive.
 type agent interface {
 	// install downloads and verifies the binary, and returns its path and version.
-	install(ctx context.Context, c *promptCmd, dir string) (bin, version string, err error)
+	install(ctx context.Context, version, downloadURL, dir string) (bin, resolved string, err error)
 	// args builds the command line for a run whose prompt arrives on stdin.
 	args(c *promptCmd) []string
 	// checkEnv fails when the job gives the agent no credentials.
@@ -53,7 +53,7 @@ func (c *promptCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err != nil {
 		return err
 	}
-	bin, version, err := a.install(ctx, c, c.installDir())
+	bin, version, err := a.install(ctx, c.Version, c.DownloadURL, defaultInstallDir(c.InstallDir))
 	if err != nil {
 		return err
 	}
@@ -111,10 +111,14 @@ func (c *promptCmd) validate() (agent, error) {
 	if err := checkArgs(c.Args); err != nil {
 		return nil, err
 	}
-	if c.Agent == "codex" {
-		return codex{}, nil
+	return newAgent(c.Agent), nil
+}
+
+func newAgent(name string) agent {
+	if name == "codex" {
+		return codex{}
 	}
-	return claude{}, nil
+	return claude{}
 }
 
 func (c *promptCmd) prompt() (string, error) {
@@ -142,9 +146,9 @@ func (c *promptCmd) writeAnswer(ctx context.Context, client *sdk.Client, answer 
 	return nil
 }
 
-func (c *promptCmd) installDir() string {
-	if c.InstallDir != "" {
-		return c.InstallDir
+func defaultInstallDir(override string) string {
+	if override != "" {
+		return override
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		return filepath.Join(home, ".cache", "agents")
