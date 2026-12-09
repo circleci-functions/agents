@@ -6,6 +6,14 @@ by its release PR (see [RELEASE.md](RELEASE.md)) and becomes its GitHub release 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-09
+
+### What's Changed
+* Rename the run command to prompt, since agents/run doesn't compile by @stiyyagura0901 in https://github.com/circleci-functions/agents/pull/9
+
+
+**Full Changelog**: https://github.com/circleci-functions/agents/compare/v0.1.0...v0.1.1
+
 ## [0.1.0] - 2026-12-08
 
 ### What's Changed
