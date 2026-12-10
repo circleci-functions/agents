@@ -6,6 +6,15 @@ by its release PR (see [RELEASE.md](RELEASE.md)) and becomes its GitHub release 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-10
+
+### What's Changed
+* Add install, open-pr and pr-comment commands by @stiyyagura0901 in https://github.com/circleci-functions/agents/pull/11
+* Cache the agent, fix the push over ssh rewrites, add a PR review recipe by @stiyyagura0901 in https://github.com/circleci-functions/agents/pull/13
+
+
+**Full Changelog**: https://github.com/circleci-functions/agents/compare/v0.1.1...v0.2.0
+
 ## [0.1.1] - 2026-12-09
 
 ### What's Changed
