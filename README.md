@@ -72,6 +72,48 @@ comment instead of adding another (`sticky: false` turns that off). Other flags:
 `agents/install` installs the agent and puts it on `PATH`, to call from your own `run` steps.
 It takes `agent` and `version`.
 
+## Recipe: review every pull request
+
+An agent reads the pull request's diff and comments with what it finds. `agents/pr-comment`
+edits the same comment on each push, so the pull request keeps one review rather than many.
+Put `ANTHROPIC_API_KEY` and a `GITHUB_TOKEN` that can comment on pull requests in the context.
+
+```yaml
+functions:
+  agents: github.com/circleci-functions/agents@v0.2.0
+
+jobs:
+  review:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - checkout
+      - run: git fetch --quiet origin main # the diff needs the base branch
+      - agents/prompt:
+          with:
+            allowed-tools: Bash(git diff:*),Bash(git log:*),Read,Grep,Glob
+            max-turns: 20
+            max-budget-usd: "1.00"
+            output-file: review.md
+            prompt: |
+              Review this pull request: run `git diff origin/main...HEAD` and read the
+              changed files. Report bugs, missing tests and risky changes, most serious
+              first, each with a file and line. Skip style. If you find nothing, say so
+              in one line. Write Markdown, under 400 words.
+      - agents/pr-comment:
+          with:
+            body-file: review.md
+
+workflows:
+  main:
+    jobs:
+      - review:
+          context: [ai-agents]
+```
+
+The comment is posted only when the build belongs to a pull request. Pull requests from forks
+don't get the context's secrets, so they are not reviewed.
+
 ## Credentials
 
 The function takes no key as a flag. Put the agent's credentials in a context:
@@ -80,6 +122,13 @@ The function takes no key as a flag. Put the agent's credentials in a context:
 |---|---|
 | `claude-code` | `ANTHROPIC_API_KEY`, or any other way Claude Code authenticates (Bedrock, Vertex AI) |
 | `codex` | `CODEX_API_KEY` or `OPENAI_API_KEY` |
+
+## What the agent can see
+
+The agent gets the job's environment, including `ANTHROPIC_API_KEY`, except `GITHUB_TOKEN` and
+`GH_TOKEN`. It can run code and its output may end up in a public comment, so the token that
+`open-pr` and `pr-comment` use stays out of its reach. Put the token in the context as usual:
+those commands read it themselves.
 
 ## Access
 
@@ -133,6 +182,7 @@ out of jobs that read untrusted content.
 | `allowed-tools` | | Claude Code only. Comma- or newline-separated tools the agent may use without asking. |
 | `max-turns` | no limit | Claude Code only. Stop after this many turns. |
 | `max-budget-usd` | no limit | Claude Code only. Stop once API spend reaches this amount. |
+| `cache` | `true` | Restore the agent from the job cache and save it after a fresh download, so reruns skip the download. `false` always downloads. |
 | `output-file` | | Also write the agent's final answer to this file, and store it as a job artifact. |
 | `args` | | Extra arguments for the agent's CLI, such as `--effort high`. They can't change the access settings. |
 

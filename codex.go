@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,11 +33,20 @@ type codexRelease struct {
 	} `json:"assets"`
 }
 
-func (codex) install(ctx context.Context, version, downloadURL, dir string) (string, string, error) {
-	base := codexURL
-	if downloadURL != "" {
-		base = downloadURL
+// resolve turns a channel name into the exact version it points at.
+func (codex) resolve(ctx context.Context, version, downloadURL string) (string, error) {
+	if version != "stable" && version != "latest" {
+		return version, nil
 	}
+	rel, err := codexFetchRelease(ctx, cmp.Or(downloadURL, codexURL), version)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(rel.TagName, "rust-v"), nil
+}
+
+func (codex) install(ctx context.Context, version, downloadURL, dir string) (string, string, error) {
+	base := cmp.Or(downloadURL, codexURL)
 	target, err := codexTarget(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return "", "", err

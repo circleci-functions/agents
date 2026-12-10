@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,24 +35,30 @@ func (claude) checkEnv(getenv func(string) string) error {
 	return errors.New("agents: Claude Code has no credentials; set ANTHROPIC_API_KEY in a context, or another variable Claude Code reads")
 }
 
-func (claude) install(ctx context.Context, version, downloadURL, dir string) (string, string, error) {
-	base := claudeURL
-	if downloadURL != "" {
-		base = downloadURL
+// resolve turns a channel name into the exact version it points at.
+func (claude) resolve(ctx context.Context, version, downloadURL string) (string, error) {
+	if version != "stable" && version != "latest" {
+		return version, nil
 	}
+	base := cmp.Or(downloadURL, claudeURL)
+	exact, err := getText(ctx, base+"/"+version)
+	if err != nil {
+		return "", err
+	}
+	if checkVersion(exact) != nil {
+		return "", fmt.Errorf("agents: %s/%s returned %q, not a version", base, version, exact)
+	}
+	return exact, nil
+}
+
+func (c claude) install(ctx context.Context, version, downloadURL, dir string) (string, string, error) {
+	base := cmp.Or(downloadURL, claudeURL)
 	platform, err := claudePlatform(runtime.GOOS, runtime.GOARCH, isMusl())
 	if err != nil {
 		return "", "", err
 	}
-
-	channel := version
-	if channel == "stable" || channel == "latest" {
-		if version, err = getText(ctx, base+"/"+channel); err != nil {
-			return "", "", err
-		}
-		if checkVersion(version) != nil {
-			return "", "", fmt.Errorf("agents: %s/%s returned %q, not a version", base, channel, version)
-		}
+	if version, err = c.resolve(ctx, version, downloadURL); err != nil {
+		return "", "", err
 	}
 
 	var manifest struct {

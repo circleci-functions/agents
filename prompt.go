@@ -24,6 +24,7 @@ type promptCmd struct {
 	AllowedTools string `name:"allowed-tools" help:"Claude Code only. Comma- or newline-separated tools the agent may use without asking, such as Bash(go test:*)." example:"Read,Edit,Bash(go test:*)"`
 	MaxTurns     int    `name:"max-turns" help:"Claude Code only. Stop after this many turns. 0 means no limit."`
 	MaxBudgetUSD string `name:"max-budget-usd" help:"Claude Code only. Stop once API spend reaches this many US dollars." example:"2.00"`
+	Cache        bool   `help:"Restore the agent from the job cache and save it after a fresh download. Set to false to always download." default:"true"`
 	OutputFile   string `name:"output-file" help:"Also write the agent's final answer to this file, and store it as a job artifact." example:"agent-answer.md"`
 	Args         string `help:"Extra arguments for the agent's CLI, split like a shell would." example:"--effort high"`
 
@@ -33,6 +34,8 @@ type promptCmd struct {
 
 // agent is one CLI the prompt command can drive.
 type agent interface {
+	// resolve turns a channel such as stable into the exact version it points at.
+	resolve(ctx context.Context, version, downloadURL string) (string, error)
 	// install downloads and verifies the binary, and returns its path and version.
 	install(ctx context.Context, version, downloadURL, dir string) (bin, resolved string, err error)
 	// args builds the command line for a run whose prompt arrives on stdin.
@@ -53,7 +56,7 @@ func (c *promptCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err != nil {
 		return err
 	}
-	bin, version, err := a.install(ctx, c.Version, c.DownloadURL, defaultInstallDir(c.InstallDir))
+	bin, version, err := installCached(ctx, client, c.Agent, a, c.Version, c.DownloadURL, defaultInstallDir(c.InstallDir), c.Cache)
 	if err != nil {
 		return err
 	}
@@ -67,7 +70,7 @@ func (c *promptCmd) Run(ctx context.Context, client *sdk.Client) error {
 	cmd.Stdin = strings.NewReader(prompt)
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
-	cmd.Env = append(os.Environ(), "DISABLE_AUTOUPDATER=1")
+	cmd.Env = append(withoutGitHubToken(os.Environ()), "DISABLE_AUTOUPDATER=1")
 	if c.Agent == "codex" && os.Getenv("CODEX_API_KEY") == "" {
 		// codex exec authenticates with CODEX_API_KEY.
 		cmd.Env = append(cmd.Env, "CODEX_API_KEY="+os.Getenv("OPENAI_API_KEY"))
@@ -87,6 +90,19 @@ func (c *promptCmd) Run(ctx context.Context, client *sdk.Client) error {
 		return fmt.Errorf("agents: %s failed: %w", c.Agent, runErr)
 	}
 	return nil
+}
+
+// withoutGitHubToken drops the GitHub token from env. The agent can run code
+// and read its own environment, and what it writes may end up in a public
+// comment, so it never gets the token that open-pr and pr-comment need.
+func withoutGitHubToken(env []string) []string {
+	var out []string
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "GITHUB_TOKEN=") && !strings.HasPrefix(kv, "GH_TOKEN=") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // validate checks the flags without touching the network, and picks the agent.

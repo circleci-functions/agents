@@ -108,6 +108,23 @@ func TestOpenPR(t *testing.T) {
 	assert.DeepEqual(t, sent, map[string]any{"title": "Bump a", "body": "Changes one to two.", "head": "agents/7", "base": "main", "draft": true})
 }
 
+// CircleCI's git config sends https remotes over ssh; the push must not follow it.
+func TestOpenPRIgnoresUrlRewrites(t *testing.T) {
+	work, bare := checkout(t)
+	t.Setenv("GITHUB_TOKEN", "tok")
+	cfg := filepath.Join(t.TempDir(), "gitconfig")
+	assert.NilError(t, os.WriteFile(cfg, []byte("[url \"ssh://invalid.example/\"]\n\tinsteadOf = "+filepath.Dir(bare)+"/\n"), 0o600))
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	gh := newFakeGitHub(t, map[string]string{
+		"GET /repos/owner/repo/pulls?head=owner%3Afix&state=open": `[{"html_url":"https://github.com/owner/repo/pull/3"}]`,
+	})
+	assert.NilError(t, os.WriteFile(filepath.Join(work, "a.txt"), []byte("two\n"), 0o600))
+
+	c := &openPRCmd{Path: work, Title: "Fix", Branch: "fix", Base: "main", Author: "Bot <1+bot@users.noreply.github.com>", APIURL: gh.URL}
+	assert.NilError(t, c.Run(context.Background(), sdk.NewWithBaseURL("http://127.0.0.1:1")))
+	assert.Equal(t, git(t, bare, "log", "-1", "--format=%s", "fix"), "Fix")
+}
+
 func TestOpenPRExisting(t *testing.T) {
 	work, _ := checkout(t)
 	t.Setenv("GITHUB_TOKEN", "tok")
@@ -228,7 +245,7 @@ func TestInstall(t *testing.T) {
 	srv := claudeServer(t, []byte(fakeAgent), sha([]byte(fakeAgent)))
 	links := t.TempDir()
 	c := &installCmd{Agent: "claude-code", Version: "stable", DownloadURL: srv.URL, InstallDir: t.TempDir(), LinkDir: links}
-	assert.NilError(t, c.Run(context.Background(), nil))
+	assert.NilError(t, c.Run(context.Background(), sdk.NewWithBaseURL("http://127.0.0.1:1")))
 
 	out, err := exec.Command(filepath.Join(links, "claude"), "--version").CombinedOutput()
 	assert.NilError(t, err, string(out))
