@@ -9,7 +9,7 @@ Agents: [Claude Code](https://docs.claude.com/en/docs/claude-code) (default) and
 
 ```yaml
 functions:
-  agents: github.com/circleci-functions/agents@v0.1.0
+  agents: github.com/circleci-functions/agents@v0.2.0
 
 jobs:
   explain:
@@ -70,7 +70,7 @@ comment instead of adding another (`sticky: false` turns that off). Other flags:
 `api-url`.
 
 `agents/install` installs the agent and puts it on `PATH`, to call from your own `run` steps.
-It takes `agent` and `version`.
+It takes `agent`, `version` and `cache`.
 
 ## Recipe: review every pull request
 
@@ -141,8 +141,8 @@ A scheduled job that updates dependencies and opens a pull request:
 
 ```yaml
 functions:
-  agents: github.com/circleci-functions/agents@v0.1.0
-  setup-github-cli: github.com/circleci-functions/setup-github-cli@v0.3.0
+  agents: github.com/circleci-functions/agents@v0.2.0
+  setup-github-cli: github.com/circleci-functions/setup-github-cli@v0.4.0
 
 jobs:
   maintain:
